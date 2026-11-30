@@ -1,0 +1,225 @@
+Mata v1.5 - setup and use
+=========================
+
+Mata was originally made by Yiouko (up to v1.4). v1.5 is based on
+Mata v1.4 and adds a WebRTC camera source, a printer connection
+(jog, home, QGL, tool change, reading positions, sending offsets) and
+Z offset calibration with the Z pin in the magnetic camera housing.
+
+  X/Y  measured optically with Mata (camera, crosshair)
+  Z    measured with the Z pin, probed straight down only
+  All offsets are saved with TOOL_OFFSET_SET - no editing of tool_N.cfg
+  and no Klipper restart needed.
+
+Mata v1.5.html is opened directly from disk (double click). The camera
+works without any printer changes; everything else needs the printer
+setup below.
+
+
+1. What the printer needs
+-------------------------
+  +-----------------------+------------------------+--------------------------+
+  |                       | main tree              | Mata v1.5 + Z pin        |
+  +=======================+========================+==========================+
+  | X/Y calibration       | Tubby / Mata v1.4      | Mata v1.5 (camera)       |
+  +-----------------------+------------------------+--------------------------+
+  | Z calibration         | btc_tubby_z.cfg        | tools_calibrate_z (pin)  |
+  |                       | (gcode_button, steps   | (endstop probing,        |
+  |                       |  of 0.05 mm)           |  3 samples, median)      |
+  +-----------------------+------------------------+--------------------------+
+  | Saving offsets        | copy into tool_N.cfg   | TOOL_OFFSET_SET, kept in |
+  |                       | + restart              | tool_offsets_saved.cfg   |
+  +-----------------------+------------------------+--------------------------+
+  | Mata talks to printer | no                     | yes (Moonraker)          |
+  +-----------------------+------------------------+--------------------------+
+
+New on the printer:
+  ~/klipper/klippy/extras/tools_calibrate.py    -> klipper-toolchanger (symlink)
+  ~/klipper/klippy/extras/tools_calibrate_z.py  (copy)
+  <BTC config folder>/tools_calibrate.cfg       Z pin macros, [tools_calibrate_z]
+  <BTC config folder>/tool_offsets.cfg          TOOL_OFFSET_SET, [save_variables]
+  <BTC config folder>/tool_offsets_saved.cfg    saved offsets (see below)
+
+tool_offsets_saved.cfg is NOT included with [include] - it is no Klipper
+config file. It is the data file of [save_variables] in tool_offsets.cfg
+("filename:"). Klipper creates it empty at startup if it does not exist
+(the folder must exist), loads it into printer.save_variables, and
+TOOL_OFFSET_SET writes the offsets into it (SAVE_VARIABLE). At startup
+_TOOL_OFFSETS_APPLY copies them from there to the tools.
+
+Klipper allows only ONE [save_variables] section. If your config already
+has one (e.g. a Spoolman setup that saves the spool IDs per tool, read by
+btc_spoolman.cfg), disable the [save_variables] section in
+tool_offsets.cfg - the offsets (tool0_offset, tool1_offset, ...) are then
+stored in that existing file next to the spool IDs. The variable names
+are different, so nothing gets mixed up. The script does this
+automatically. Dockslide does not use save_variables.
+
+Changed on the printer:
+  btc_variables.cfg   + [include ./tools_calibrate.cfg]
+                      + [include ./tool_offsets.cfg]
+                      - [include ./btc_tubby.cfg] / btc_tubby_z.cfg
+                        (they use the same sensor pin)
+  moonraker.conf      + "null" in [authorization] cors_domains
+                        (a page opened from disk sends the origin "null")
+
+Not changed: btc.cfg, btc_carriage.cfg, tool_N.cfg, dockslide.cfg, ...
+BTC reads the offsets from _VARIABLES_Tn at every pickup, so it uses the
+saved values without any change.
+
+Files in this repository:
+  Helper Script/Mata v1.5.html            Mata (open from disk)
+  Helper Script/mata_printer_setup.sh     setup script (section 2)
+  Helper Script/tools_calibrate_z.py      Klipper module (Z only)
+  Klipper/tools_calibrate.cfg             Z pin macros
+  Klipper/tool_offsets.cfg                saved tool offsets
+
+
+2. Setup with the script (recommended)
+--------------------------------------
+On the printer (SSH):
+
+    cd ~
+    git clone https://github.com/3dfiyMyLife/Lineux-Hotswap.git
+    bash "Lineux-Hotswap/Helper Script/mata_printer_setup.sh" --dry-run
+    bash "Lineux-Hotswap/Helper Script/mata_printer_setup.sh"
+
+--dry-run only shows what would happen. The script:
+  - finds the folder with btc_variables.cfg (or use --config-dir DIR)
+  - takes the sensor pin from an existing tools_calibrate.cfg, else from
+    btc_tubby_z.cfg / btc_tubby.cfg (or use --pin PIN)
+  - backs up every file it changes (<file>.bak-<date>)
+  - stops if the printer is printing
+  - if the config already has a [save_variables] section (e.g. for
+    Spoolman), tool_offsets.cfg uses that one (see section 1)
+  - restarts Klipper and Moonraker at the end (asks for the sudo
+    password; --no-restart to skip)
+  - can be run again (done steps are skipped), e.g. after an update
+Options: --no-cors (leave moonraker.conf alone), --help.
+
+
+3. Setup by hand
+----------------
+1. tools_calibrate (klipper-toolchanger by viesturz):
+       cd ~ && git clone https://github.com/viesturz/klipper-toolchanger.git
+       ln -sfn ~/klipper-toolchanger/klipper/extras/tools_calibrate.py ~/klipper/klippy/extras/
+
+2. tools_calibrate_z:
+       cp "Helper Script/tools_calibrate_z.py" ~/klipper/klippy/extras/
+
+3. Copy into the folder of btc_variables.cfg:
+       Klipper/tools_calibrate.cfg
+       Klipper/tool_offsets.cfg
+   (tool_offsets_saved.cfg is created by Klipper at the first start.)
+
+4. tools_calibrate.cfg, section [tools_calibrate]:
+       pin: <your sensor pin>     (same as "pin:" of [gcode_button
+                                   tubby_sensor_pin] in btc_tubby_z.cfg)
+   tool_offsets.cfg, section [save_variables]:
+       filename: <BTC config folder>/tool_offsets_saved.cfg
+
+5. btc_variables.cfg:
+       [include ./tools_calibrate.cfg]
+       [include ./tool_offsets.cfg]
+       # [include ./btc_tubby.cfg]
+       # [include ./btc_tubby_z.cfg]
+
+6. moonraker.conf:
+       [authorization]
+       trusted_clients:
+           192.168.0.0/16     # your network, else Moonraker asks for a login
+       cors_domains:
+           null
+           ...
+   With "null" every HTML file opened from disk in your browser can send
+   commands to the printer (like any device in trusted_clients can).
+
+7. Restart the services (a RESTART in the console does not load new
+   Python modules):
+       sudo systemctl restart klipper moonraker
+
+
+4. After the setup
+------------------
+1. Check the sensor in the console:
+       TOOL_CALIBRATE_QUERY_PROBE   "open" not pressed, "TRIGGERED" pressed
+   Otherwise add/remove the "!" in front of the pin in tools_calibrate.cfg.
+2. TOOL_OFFSETS_SHOW lists the offsets of all tools. Until something is
+   saved, the values of tool_N.cfg are used.
+3. Edge / Chrome may ask once whether Mata may access devices on the
+   local network - allow it.
+
+
+5. How to use it
+----------------
+1. Connect the camera (Network (WebRTC), IP of the camera Pi) and the
+   printer (Printer IP).
+2. Home All, QGL + Home Z. Heat the nozzles (e.g. 150 C).
+3. T0: centre the nozzle over the camera (Printer Control, 0.01 mm
+   steps or arrow keys), press "Pos".
+4. Move T0 by hand a few mm above the Z pin, press "Z" in the T0 row.
+   Mata takes the camera -> pin distance from both positions (nothing
+   to enter, the pin may lie on any side of the camera), measures the
+   Z reference and moves T0 back to its "Pos" position over the camera.
+   The distance is kept for the other tools (also after reloading Mata),
+   but measure T0 again whenever the housing was moved.
+5. Every other tool: "T1", "Go to camera (T0 Pos)", centre, "Pos", "Z".
+6. "Send Offsets to Printer", check with TOOL_OFFSETS_SHOW.
+
+Notes:
+- All positions are toolhead (machine) positions, so offsets that are
+  already active do not change the result.
+- After a Klipper restart the Z reference is gone - measure T0 again.
+- XY move in microsteps of ~0.003 mm (rotation_distance 40, 64
+  microsteps), so 0.01 mm is the finest useful jog step.
+- "QGL + Home Z" runs QUAD_GANTRY_LEVEL (Voron 2.4). On a printer with
+  Z_TILT_ADJUST use the console for the leveling.
+
+
+6. How the offsets are used
+---------------------------
+- "Send Offsets to Printer" runs TOOL_OFFSET_SET TOOL=n X= Y= Z= for
+  T1 and up (relative to T0, T0 stays 0/0/0).
+- TOOL_OFFSET_SET stores the values in tool_offsets_saved.cfg
+  (SAVE_VARIABLE) and updates _VARIABLES_Tn at once.
+- At Klipper start _TOOL_OFFSETS_APPLY writes the saved values back to
+  _VARIABLES_Tn. Saved values win over tool_N.cfg.
+- BTC applies them with SET_GCODE_OFFSET at every pickup, so new values
+  are used from the next pickup of the tool.
+- TOOL_OFFSET_SET TOOL=n Z=..  changes one axis by hand (fine tuning).
+  TOOL_OFFSET_CLEAR TOOL=n deletes a saved offset (tool_N.cfg applies
+  again after the next Klipper restart).
+
+
+7. Macros used by Mata
+----------------------
+In tools_calibrate.cfg:
+    TOOLS_CALIBRATE_Z_REF_AT_PIN TOOL=0 [DX= DY= DZ=]
+        T0 placed by hand above the pin: probe Z. With DX/DY/DZ it also
+        moves back to the camera (Mata moves back itself to the "Pos"
+        position of T0, so the pin may lie on any side of the camera)
+    TOOLS_CALIBRATE_Z_AT_PIN TOOL=n DX= DY= [LIFT=]
+        tool over the camera: move to the pin, fast down to the
+        reference height, probe Z, move back (LIFT: pin_lift in
+        _TOOLS_CALIBRATE_VARIABLES)
+    TOOLS_CALIBRATE_Z_CHECK_PIN DX= DY= [LIFT=]
+        console only: move lifted to the pin, wait 5 s, back
+    [tools_calibrate_z] max_probe_distance, tool_z_margin, lift_z,
+        approach_z, fast_speed
+In tool_offsets.cfg: TOOL_OFFSET_SET, TOOL_OFFSETS_SHOW, TOOL_OFFSET_CLEAR
+From BTC / Klipper: T0, T1, ..., G28, QUAD_GANTRY_LEVEL
+
+tools_calibrate.cfg also contains macros for a fixed sensor
+(TOOLS_CALIBRATE_ALL, TOOL_LOCATE_SENSOR, sensor_x/y/z). They are not
+needed for Mata and can stay unused.
+
+
+8. Going back to the main config
+--------------------------------
+1. Copy the saved offsets into tool_N.cfg first if you want to keep them
+   (TOOL_OFFSETS_SHOW).
+2. btc_variables.cfg: remove the two includes, enable btc_tubby(_z).cfg
+   again if wanted (or restore btc_variables.cfg.bak-<date>).
+3. Optional: remove "null" from cors_domains, delete
+   ~/klipper/klippy/extras/tools_calibrate.py and tools_calibrate_z.py.
+4. sudo systemctl restart klipper moonraker

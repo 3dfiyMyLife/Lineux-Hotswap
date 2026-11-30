@@ -20,6 +20,8 @@ Fully tested and working. Released.
 9. btc_tubby_z.cfg <- Macros for Z calibration only if using camera for X and Y nozzle offset
 10. btc_extras.cfg <- Sample macros to use in start/end print and homing override
 11. btc_spoolman.cfg <- Required if using Spoolman
+12. tools_calibrate.cfg <- Z pin macros for Mata v1.5 (camera X/Y + Z pin), see "Helper Script/Mata v1.5 - Setup.txt"
+13. tool_offsets.cfg <- Saves tool offsets (TOOL_OFFSET_SET), no editing of tool_x.cfg and no restart needed
 
 # Video guide
 
