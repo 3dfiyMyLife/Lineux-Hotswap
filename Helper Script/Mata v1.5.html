@@ -1,0 +1,1119 @@
+<!doctype html>
+<!--
+    Mata - Nozzle Offset Calibration Tool
+    Original Mata (up to v1.4) by Yiouko.
+    v1.5 is based on Mata v1.4 and adds: WebRTC (WHEP) camera source,
+    printer connection via Moonraker (jog, home, QGL, position, sending
+    offsets) and Z offset calibration with the Z pin in the camera housing.
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Montserrat:400,600,800,900">
+    <title>Mata v1.5 - Calibration Tool</title>
+    <style>
+        /* --- Global & Typography --- */
+        body { font-family: "Montserrat", sans-serif; text-align: center; background-color: #f1f5f9; color: #334155; margin: 0; padding: 30px 10px; }
+        h1 { font-weight: 900; margin-top: 0; margin-bottom: 5px; color: #0f172a; font-size: 48px; letter-spacing: -1px; text-transform: uppercase; }
+        h3 { margin-top: 0px; color: #64748b; margin-bottom: 35px; font-weight: 600; font-size: 16px; letter-spacing: 0.5px; }
+       
+        button { font-family: "Montserrat", sans-serif; text-align: center; cursor: pointer; transition: all 0.2s ease; border: none; border-radius: 6px; }
+        button:disabled { background: #e2e8f0 !important; color: #94a3b8 !important; cursor: not-allowed; transform: none !important; box-shadow: none !important; }
+        button:active:not(:disabled) { transform: scale(0.96); }
+
+        /* --- Panels --- */
+        .ui-panel { background: white; padding: 25px; display: inline-block; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); margin-bottom: 25px; vertical-align: top; width: 780px; text-align: left; box-sizing: border-box; }
+        .ui-panel-title { font-weight: 800; color: #0f172a; margin-top: 0; margin-bottom: 15px; font-size: 18px; border-bottom: 2px solid #f1f5f9; padding-bottom: 10px;}
+       
+        /* Setup Panel */
+        .setup-panel { background: #1e293b; color: #f8fafc; padding: 20px; border-radius: 12px; margin-bottom: 25px; display: inline-block; box-shadow: 0 10px 20px rgba(15, 23, 42, 0.2); width: 780px; box-sizing: border-box; }
+        .setup-panel label { margin-left: 10px; font-size: 13px; font-weight: 600; color: #94a3b8; }
+        .setup-panel input[type="text"], .setup-panel select { padding: 8px 12px; font-size: 14px; border-radius: 6px; border: 1px solid #334155; text-align: center; margin: 5px; background: #0f172a; color: white; outline: none; transition: border 0.2s;}
+        .setup-panel input[type="text"]:focus, .setup-panel select:focus { border-color: #3b82f6; }
+        .setup-panel input[type="text"] { width: 130px; }
+        .setup-panel input[type="text"].small-input { width: 60px; }
+        .btn-tool { background: #e2e8f0; color: #334155; padding: 6px 10px; font-weight: 700; font-size: 12px; margin-left: 4px; }
+        .btn-tool:hover { background: #cbd5e1; }
+        .btn-tool.btn-z { background: #3b82f6; color: white; }
+        .btn-tool.btn-z:hover { background: #2563eb; }
+
+        /* Printer control (jog) */
+        .jog-panel { display: flex; align-items: flex-start; justify-content: center; gap: 28px; flex-wrap: wrap; }
+        .jog-grid { display: grid; grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(3, 44px); gap: 6px; }
+        .jog-z { display: grid; grid-template-columns: 56px; grid-template-rows: repeat(3, 44px); gap: 6px; }
+        .btn-jog { background: #1e293b; color: white; font-weight: 800; font-size: 14px; padding: 0; }
+        .btn-jog:hover { background: #334155; }
+        .jog-steps { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; margin-bottom: 10px; }
+        .btn-step { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; padding: 6px 10px; font-weight: 700; font-size: 12px; font-family: monospace; }
+        .btn-step.active { background: #3b82f6; color: white; border-color: #3b82f6; }
+        .pos-readout { font-family: monospace; font-size: 15px; font-weight: 700; color: #0f172a; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; text-align: center; }
+        .jog-col { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 170px; }
+        .setup-panel select { width: 140px; cursor: pointer; }
+        .setup-row { margin-bottom: 5px; display: flex; justify-content: center; align-items: center; flex-wrap: wrap; }
+       
+        /* Video Container */
+        #videoContainer { position: relative; margin: 0 auto 20px auto; width: 640px; height: 480px; border: 6px solid #1e293b; overflow: hidden; background-color: #000000; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.15); }
+        .stream-element { width: 100%; height: 100%; object-fit: contain; display: block; transform-origin: center; transition: transform 0.1s ease-out; }
+       
+        /* --- Crosshair Overlay & Styles --- */
+        #crosshairOverlay { position: absolute; top: 50%; left: 50%; width: 140px; height: 140px; transform: translate(-50%, -50%); pointer-events: none; z-index: 100; transition: opacity 0.1s ease; }
+       
+        /* Reset all crosshair elements to be hidden by default */
+        .cross-part { position: absolute; box-sizing: border-box; display: none; }
+       
+        /* 1. Classic (Red) */
+        .style-classic .c-circle1 { width: 100%; height: 100%; border: 2px solid #ef4444; border-radius: 50%; box-shadow: 0 0 5px rgba(239, 68, 68, 0.5); top:0; left:0; display: block; }
+        .style-classic .c-line-h { top: 50%; left: -20px; right: -20px; height: 2px; background: #ef4444; box-shadow: 0 0 5px rgba(239, 68, 68, 0.5); margin-top:-1px; display: block; }
+        .style-classic .c-line-v { left: 50%; top: -20px; bottom: -20px; width: 2px; background: #ef4444; box-shadow: 0 0 5px rgba(239, 68, 68, 0.5); margin-left:-1px; display: block; }
+
+        /* 2. Precision (Green) */
+        .style-precision .c-line-h { top: 50%; left: -100px; right: -100px; height: 1px; background: #10b981; margin-top:0; display: block; }
+        .style-precision .c-line-v { left: 50%; top: -100px; bottom: -100px; width: 1px; background: #10b981; margin-left:0; display: block; }
+        .style-precision .c-dot { width: 4px; height: 4px; background: #10b981; border-radius: 50%; top: 50%; left: 50%; margin-top:-2px; margin-left:-2px; display: block; }
+
+        /* 3. Simple (White) */
+        .style-simple .c-line-h { top: 50%; left: -40px; right: -40px; height: 2px; background: #fff; box-shadow: 0 0 3px #000; margin-top:-1px; display: block; }
+        .style-simple .c-line-v { left: 50%; top: -40px; bottom: -40px; width: 2px; background: #fff; box-shadow: 0 0 3px #000; margin-left:-1px; display: block; }
+
+        /* 4. Sniper (Cyan) */
+        .style-sniper .c-circle1 { width: 70%; height: 70%; border: 2px dashed #0ea5e9; border-radius: 50%; top: 15%; left: 15%; display: block; }
+        .style-sniper .c-line-h { top: 50%; left: -15px; right: -15px; height: 1px; background: #0ea5e9; margin-top:0; display: block; }
+        .style-sniper .c-line-v { left: 50%; top: -15px; bottom: -15px; width: 1px; background: #0ea5e9; margin-left:0; display: block; }
+        .style-sniper .c-dot { width: 6px; height: 6px; border: 1px solid #0ea5e9; border-radius: 50%; top: 50%; left: 50%; margin-top:-3px; margin-left:-3px; display: block; background: transparent; }
+
+        /* 5. Bullseye (Amber) */
+        .style-bullseye .c-circle1 { width: 100%; height: 100%; border: 2px solid #f59e0b; border-radius: 50%; top:0; left:0; display: block; }
+        .style-bullseye .c-circle2 { width: 40%; height: 40%; border: 2px solid #f59e0b; border-radius: 50%; top: 30%; left: 30%; display: block; }
+        .style-bullseye .c-line-h { top: 50%; left: -15px; right: -15px; height: 1px; background: #f59e0b; margin-top:0; display: block; }
+        .style-bullseye .c-line-v { left: 50%; top: -15px; bottom: -15px; width: 1px; background: #f59e0b; margin-left:0; display: block; }
+
+        /* 6. Crosshair Micro (Magenta) */
+        .style-micro .c-line-h-left { top: 50%; left: 0; width: 45px; height: 2px; background: #d946ef; margin-top:-1px; display: block; }
+        .style-micro .c-line-h-right { top: 50%; right: 0; width: 45px; height: 2px; background: #d946ef; margin-top:-1px; display: block; }
+        .style-micro .c-line-v-top { left: 50%; top: 0; height: 45px; width: 2px; background: #d946ef; margin-left:-1px; display: block; }
+        .style-micro .c-line-v-bottom { left: 50%; bottom: 0; height: 45px; width: 2px; background: #d946ef; margin-left:-1px; display: block; }
+        .style-micro .c-circle2 { width: 20px; height: 20px; border: 1px dotted #d946ef; border-radius: 50%; top: calc(50% - 10px); left: calc(50% - 10px); display: block; }
+
+        /* 7. Grid Align (Yellow) */
+        .style-grid .c-line-h { top: 50%; left: -60px; right: -60px; height: 1px; background: #eab308; margin-top:0; display: block; }
+        .style-grid .c-line-v { left: 50%; top: -60px; bottom: -60px; width: 1px; background: #eab308; margin-left:0; display: block; }
+        .style-grid .c-box { width: 50px; height: 50px; border: 1px solid #eab308; top: calc(50% - 25px); left: calc(50% - 25px); display: block; }
+        .style-grid .c-dot { width: 4px; height: 4px; background: #eab308; border-radius: 50%; top: 50%; left: 50%; margin-top:-2px; margin-left:-2px; display: block; }
+
+        /* 8. Dot Matrix (Lime) */
+        .style-dotmatrix .c-dot { width: 6px; height: 6px; background: #84cc16; border-radius: 50%; top: 50%; left: 50%; margin-top:-3px; margin-left:-3px; box-shadow: 0 0 6px #84cc16; display: block; }
+        .style-dotmatrix .c-circle2 { width: 30px; height: 30px; border: 1px dashed #84cc16; border-radius: 50%; top: calc(50% - 15px); left: calc(50% - 15px); display: block; }
+
+        /* General Buttons */
+        .btn-primary { background: #3b82f6; color: white; font-weight: 600; padding: 10px 18px; }
+        .btn-primary:hover { background: #2563eb; box-shadow: 0 4px 10px rgba(59, 130, 246, 0.3); }
+        .btn-secondary { background: #f1f5f9; color: #475569; padding: 10px 18px; font-weight: 600; border: 1px solid #e2e8f0; }
+        .btn-secondary:hover { background: #e2e8f0; }
+        .btn-success { background: #10b981; color: white; padding: 10px 18px; font-weight: 600; }
+        .btn-success:hover { background: #059669; box-shadow: 0 4px 10px rgba(16, 185, 129, 0.3); }
+
+        /* Tables & Inputs */
+        input[type="number"] { width: 75px; padding: 8px; margin: 2px 4px; text-align: center; border: 1px solid #cbd5e1; border-radius: 6px; font-family: monospace; font-size: 14px; outline: none; transition: border 0.2s;}
+        input[type="number"]:focus { border-color: #3b82f6; }
+        /* Camera above (default) or beside the printer control */
+        #camCtrlWrap.side { display: flex; justify-content: center; align-items: flex-start; gap: 20px; flex-wrap: wrap; }
+        #camCtrlWrap.side #videoContainer { margin: 0 0 12px 0; }
+        #camCtrlWrap.side .video-toolbar { width: 652px; margin-bottom: 25px; }
+        #camCtrlWrap.side #printerControlPanel { width: 560px; }
+        .macro-inputs .tool-row { margin-bottom: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center; padding: 8px; background: #f8fafc; border-radius: 8px; border: 1px solid #f1f5f9; }
+
+        .results-table { width: 100%; border-collapse: separate; border-spacing: 0; margin-top: 10px; font-size: 14px; border-radius: 8px; overflow: hidden; border: 1px solid #e2e8f0; }
+        .results-table th, .results-table td { padding: 10px; text-align: center; vertical-align: middle; border-bottom: 1px solid #e2e8f0; }
+        .results-table th { background-color: #f8fafc; font-weight: 700; color: #475569; }
+        .results-table tr:last-child td { border-bottom: none; }
+        .results-table td.result-val { font-weight: 700; color: #3b82f6; font-family: monospace; font-size: 15px; }
+       
+        .btn-copy { background: #3b82f6; color: white; padding: 6px 12px; border-radius: 6px; font-weight: 600; font-size: 12px; margin: 0; }
+        .btn-copy:hover { background: #2563eb; }
+
+        /* UI History Panel */
+        .history-card { background: #f8fafc; border: 1px solid #e2e8f0; padding: 15px; margin-top: 15px; border-radius: 8px; text-align: left; }
+        .history-card .timestamp { font-size: 12px; color: #64748b; font-weight: 700; margin-bottom: 10px; display: block; border-bottom: 1px solid #e2e8f0; padding-bottom: 5px; }
+        .history-table { width: 100%; border-collapse: collapse; font-size: 13px; font-family: monospace;}
+        .history-table th, .history-table td { padding: 4px; text-align: center; }
+        .history-table th { color: #94a3b8; font-family: "Montserrat", sans-serif; font-size: 11px; text-transform: uppercase; }
+       
+        /* Step Box */
+        #textBox { font-size: 15px; border: 2px dashed #cbd5e1; min-height: 80px; margin: 0 0 20px 0; padding: 20px; background: #f8fafc; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #334155; line-height: 1.5; text-align: left; }
+       
+        /* Toolbar */
+        .video-toolbar { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 30px; background: white; padding: 15px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); width: 780px; margin-left: auto; margin-right: auto; box-sizing: border-box; flex-wrap: wrap;}
+        .toolbar-group { display: flex; align-items: center; gap: 8px; }
+        .toolbar-divider { width: 2px; height: 30px; background: #e2e8f0; }
+        .toolbar-label { font-weight: 700; color: #475569; font-size: 12px; text-transform: uppercase; }
+        .toolbar-select { padding: 6px; border-radius: 6px; border: 1px solid #cbd5e1; font-family: inherit; font-size: 13px; outline: none; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <h1>Mata</h1>
+    <h3 style="margin-bottom: 6px;">Nozzle Offset Calibration Tool v1.5</h3>
+    <p style="margin: 0 0 30px 0; font-size: 12px; color: #94a3b8; font-weight: 600;">Original Mata by Yiouko &middot; v1.5: WebRTC camera, printer control and Z pin calibration added</p>
+   
+    <!-- Setup Panel -->
+    <div class="setup-panel">
+        <div class="setup-row">
+            <label for="connType">Connection:</label>
+            <select id="connType" onchange="toggleConnectionType()">
+                <option value="network">Network (IP)</option>
+                <option value="webrtc">Network (WebRTC)</option>
+                <option value="local">Local PC (USB)</option>
+            </select>
+           
+            <label for="toolCount">Tools:</label>
+            <select id="toolCount" onchange="buildInterface()">
+                <option value="2">2 Tools (T0-T1)</option>
+                <option value="3">3 Tools (T0-T2)</option>
+                <option value="4">4 Tools (T0-T3)</option>
+                <option value="5">5 Tools (T0-T4)</option>
+                <option value="6">6 Tools (T0-T5)</option>
+                <option value="7">7 Tools (T0-T6)</option>
+                <option value="8" selected>8 Tools (T0-T7)</option>
+                <option value="9">9 Tools (T0-T8)</option>
+                <option value="10">10 Tools (T0-T9)</option>
+                <option value="11">11 Tools (T0-T10)</option>
+                <option value="12">12 Tools (T0-T11)</option>
+                <option value="13">13 Tools (T0-T12)</option>
+                <option value="14">14 Tools (T0-T13)</option>
+                <option value="15">15 Tools (T0-T14)</option>
+                <option value="16">16 Tools (T0-T15)</option>
+                <option value="17">17 Tools (T0-T16)</option>
+                <option value="18">18 Tools (T0-T17)</option>
+                <option value="19">19 Tools (T0-T18)</option>
+                <option value="20">20 Tools (T0-T19)</option>
+            </select>
+        </div>
+
+        <div id="networkSetup" class="setup-row" style="margin-top: 10px;">
+            <label for="ipAddress">Cam IP:</label>
+            <input type="text" id="ipAddress" placeholder="192.168.1.50">
+           
+            <label for="camSelect">Source:</label>
+            <select id="camSelect" onchange="updateNetworkCamera()">
+                <option value="1">Cam 1</option>
+                <option value="2">Cam 2</option>
+                <option value="3">Cam 3</option>
+                <option value="4">Cam 4</option>
+            </select>
+            <button class="btn-primary" onClick="updateNetworkCamera()" style="margin-left: 10px;">Connect Cam</button>
+        </div>
+
+        <!-- WebRTC (WHEP) source, e.g. MediaMTX: http://<ip>:8889/<path>/ -->
+        <div id="webrtcSetup" class="setup-row" style="display: none; margin-top: 10px;">
+            <label for="webrtcUrl">Stream URL:</label>
+            <input type="text" id="webrtcUrl" placeholder="http://192.168.2.147:8889/cam/" style="width: 280px;">
+            <button class="btn-primary" onClick="startWebRTC()" style="margin-left: 10px;">Connect Cam</button>
+        </div>
+
+        <div id="localSetup" class="setup-row" style="display: none; margin-top: 10px;">
+            <label for="localCamSelect">USB Camera:</label>
+            <select id="localCamSelect" onchange="startLocalCamera()"></select>
+            <button onClick="loadLocalCameras()" class="btn-primary" style="margin-left: 10px;">Refresh Cams</button>
+        </div>
+
+        <div id="camStatus" style="color: #94a3b8; margin-top: 10px; font-weight: 600; font-size: 14px;">Waiting for connection...</div>
+
+        <!-- Printer (Moonraker): read positions, change tools, measure Z at the pin, send offsets -->
+        <div class="setup-row" style="margin-top: 16px; padding-top: 14px; border-top: 1px solid #334155;">
+            <label for="printerIp">Printer IP:</label>
+            <input type="text" id="printerIp" placeholder="192.168.2.211">
+            <button class="btn-primary" onClick="connectPrinter()" style="margin-left: 10px;">Connect Printer</button>
+        </div>
+        <div id="printerStatus" style="color: #94a3b8; margin-top: 6px; font-weight: 600; font-size: 14px;">Printer not connected (optional - needed for Pos / Z / Send)</div>
+    </div>
+
+    <!-- Camera + printer control: stacked (default) or side by side (Layout in the toolbar) -->
+    <div id="camCtrlWrap">
+    <div id="cameraBlock">
+    <!-- Video Area -->
+    <div id="videoContainer">
+        <img id="videoStreamImg" class="stream-element" crossorigin="anonymous">
+        <video id="videoStreamVid" class="stream-element" autoplay playsinline muted style="display: none;"></video>
+        <!-- Fallback for WebRTC: MediaMTX's own player, used when the direct connection is blocked
+             (MediaMTX rejects the "null" origin of a Mata file opened from disk) -->
+        <iframe id="videoStreamFrame" class="stream-element" allow="autoplay; local-network-access" style="display: none; border: 0;"></iframe>
+       
+        <div id="crosshairOverlay" class="style-classic">
+            <!-- Removed the inline style="display:none;" so CSS can control visibility -->
+            <div class="cross-part c-circle1"></div>
+            <div class="cross-part c-circle2"></div>
+            <div class="cross-part c-box"></div>
+            <div class="cross-part c-line-h"></div>
+            <div class="cross-part c-line-v"></div>
+            <div class="cross-part c-line-h-left"></div>
+            <div class="cross-part c-line-h-right"></div>
+            <div class="cross-part c-line-v-top"></div>
+            <div class="cross-part c-line-v-bottom"></div>
+            <div class="cross-part c-dot"></div>
+        </div>
+    </div>
+
+    <!-- Video Toolbar -->
+    <div class="video-toolbar">
+        <div class="toolbar-group">
+            <button class="btn-secondary" style="padding: 6px 10px; font-size:12px;" onClick="zoomIn()">Zoom +</button>
+            <button class="btn-secondary" style="padding: 6px 10px; font-size:12px;" onClick="zoomOut()">Zoom -</button>
+        </div>
+       
+        <div class="toolbar-divider"></div>
+       
+        <div class="toolbar-group">
+            <label class="toolbar-label">Brightness:</label>
+            <input oninput="exposureHandler()" id="exposureSlider" type="range" min="0" max="20" value="10" style="width: 70px;">
+        </div>
+
+        <div class="toolbar-divider"></div>
+
+        <div class="toolbar-group">
+            <label class="toolbar-label">Opacity:</label>
+            <input oninput="opacityHandler()" id="opacitySlider" type="range" min="0" max="100" value="100" style="width: 70px;">
+        </div>
+
+        <div class="toolbar-divider"></div>
+
+        <div class="toolbar-group">
+            <label class="toolbar-label">Crosshair:</label>
+            <select id="crosshairSelect" class="toolbar-select" onchange="changeCrosshair()">
+                <option value="style-classic">Classic (Red)</option>
+                <option value="style-precision">Precision (Green)</option>
+                <option value="style-simple">Simple (White)</option>
+                <option value="style-sniper">Sniper (Cyan)</option>
+                <option value="style-bullseye">Bullseye (Amber)</option>
+                <option value="style-micro">Micro Cross (Magenta)</option>
+                <option value="style-grid">Grid Align (Yellow)</option>
+                <option value="style-dotmatrix">Dot Matrix (Lime)</option>
+            </select>
+        </div>
+
+        <div class="toolbar-divider"></div>
+
+        <div class="toolbar-group">
+            <label class="toolbar-label">Layout:</label>
+            <select id="layoutSelect" class="toolbar-select" onchange="setLayout(this.value)" title="Camera above the printer control, or beside it (needs a wide window)">
+                <option value="above">Camera above</option>
+                <option value="side">Camera beside</option>
+            </select>
+        </div>
+    </div>
+    </div>
+
+    <!-- Printer Control: move the toolhead in small steps, home and QGL (needs the printer connection) -->
+    <div class="ui-panel" id="printerControlPanel">
+        <div class="ui-panel-title">Printer Control</div>
+        <div class="pos-readout" id="posReadout">X --- &nbsp; Y --- &nbsp; Z ---</div>
+        <div class="jog-steps" id="jogSteps"></div>
+        <div class="jog-panel">
+            <div class="jog-grid">
+                <span></span>
+                <button class="btn-jog printer-btn" onClick="jog('Y', 1)" disabled title="Arrow up">Y+</button>
+                <span></span>
+                <button class="btn-jog printer-btn" onClick="jog('X', -1)" disabled title="Arrow left">X-</button>
+                <span></span>
+                <button class="btn-jog printer-btn" onClick="jog('X', 1)" disabled title="Arrow right">X+</button>
+                <span></span>
+                <button class="btn-jog printer-btn" onClick="jog('Y', -1)" disabled title="Arrow down">Y-</button>
+                <span></span>
+            </div>
+            <div class="jog-z">
+                <button class="btn-jog printer-btn" onClick="jog('Z', 1)" disabled title="Page up">Z+</button>
+                <span></span>
+                <button class="btn-jog printer-btn" onClick="jog('Z', -1)" disabled title="Page down">Z-</button>
+            </div>
+            <div class="jog-col">
+                <button class="btn-secondary printer-btn" onClick="homeAll()" disabled>Home All (G28)</button>
+                <button class="btn-secondary printer-btn" onClick="runQgl()" disabled>QGL + Home Z</button>
+                <div style="display: flex; align-items: center; gap: 2px; flex-wrap: wrap;">
+                    <span style="color:#94a3b8; font-size:12px;">X</span><input type="number" id="gotoX" step="0.01" style="width: 70px;">
+                    <span style="color:#94a3b8; font-size:12px;">Y</span><input type="number" id="gotoY" step="0.01" style="width: 70px;">
+                    <span style="color:#94a3b8; font-size:12px;">Z</span><input type="number" id="gotoZ" step="0.01" style="width: 70px;">
+                </div>
+                <button class="btn-primary printer-btn" onClick="gotoPosition()" disabled title="Moves to the entered toolhead position (empty field = axis stays). Same coordinates as the position display.">Go to X / Y / Z</button>
+                <button class="btn-secondary printer-btn" onClick="gotoCamera()" disabled title="Moves to the camera position saved with 'Pos' in the T0 row">Go to camera (T0 Pos)</button>
+                <label style="font-size: 12px; color: #64748b; font-weight: 600;"><input type="checkbox" id="jogKeys" checked onchange="localStorage.setItem('mataJogKeys', this.checked ? '1' : '0')"> Arrow keys / Page Up/Down</label>
+            </div>
+        </div>
+    </div>
+    </div>
+
+    <!-- Main Calibration Panel -->
+    <div class="ui-panel">
+        <div class="ui-panel-title">Calibration Wizard</div>
+       
+        <p id="textBox">Ready to start. Tip: Open your Klipper Dashboard on the other half of your screen.</p>
+
+        <div style="margin-bottom: 25px; text-align: center;">
+            <button id="startButton" class="btn-primary" onClick="startHandler()">Start Step-by-Step Guide</button>
+            <button id="backButton" class="btn-secondary" style="margin: 0 10px;" onClick="backHandler()" disabled>Back</button>
+            <button id="resetButton" class="btn-secondary" onClick="resetHandler()" disabled>Reset Guide</button>
+        </div>
+
+        <div class="ui-panel-title" style="font-size: 14px; margin-bottom: 10px; border:none;">Absolute Positions</div>
+
+        <form id="calcForm" class="macro-inputs"></form>
+
+        <hr style="margin: 30px 0; border: 0; border-top: 1px solid #e2e8f0;">
+       
+        <div class="ui-panel-title" style="font-size: 16px; border:none;">Calculated Offsets (Tx - T0)</div>
+        <table class="results-table">
+            <thead>
+                <tr>
+                    <th>Tool</th>
+                    <th>X Offset</th>
+                    <th>Y Offset</th>
+                    <th>Z Offset</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="resultsTableBody"></tbody>
+        </table>
+       
+        <!-- Save action only -->
+        <div style="margin-top: 20px;">
+            <button class="btn-success" style="width: 100%; padding: 12px; font-size: 15px;" onClick="saveToHistory()">Save to History</button>
+            <button class="btn-primary printer-btn" style="width: 100%; padding: 12px; font-size: 15px; margin-top: 10px;" onClick="sendOffsets()" disabled title="TOOL_OFFSET_SET for every tool (needs tool_offsets.cfg)">Send Offsets to Printer</button>
+        </div>
+    </div>
+
+    <!-- History Panel -->
+    <div class="ui-panel" style="width: 380px; margin-left: 20px;">
+        <div class="ui-panel-title" style="display: flex; justify-content: space-between; align-items: center;">
+            Saved History
+            <button class="btn-secondary" style="padding: 4px 10px; font-size: 12px; color: #ef4444;" onClick="clearHistory()">Clear</button>
+        </div>
+        <div id="historyList">
+            <p style="color: #94a3b8; font-size: 14px; text-align: center; margin-top: 30px;">No saved offsets yet.</p>
+        </div>
+    </div>
+
+    <script>
+        let localStreamRef = null;
+
+        function changeCrosshair() {
+            var style = document.getElementById("crosshairSelect").value;
+            document.getElementById("crosshairOverlay").className = style;
+            localStorage.setItem("intaiCrosshair", style);
+        }
+
+        function opacityHandler() {
+            var val = document.getElementById("opacitySlider").value;
+            document.getElementById("crosshairOverlay").style.opacity = val / 100;
+            localStorage.setItem("intaiCrosshairOpacity", val);
+        }
+
+        function buildInterface() {
+            var count = parseInt(document.getElementById("toolCount").value);
+            localStorage.setItem("klipperToolCount", count);
+
+            var tempVals = {};
+            for(var i=0; i<20; i++) {
+                var elX = document.getElementById("x"+i);
+                if(elX) tempVals[i] = { x: elX.value, y: document.getElementById("y"+i).value, z: document.getElementById("z"+i).value };
+            }
+
+            var formHtml = "";
+            for(var i=0; i<count; i++) {
+                var vx = tempVals[i] ? tempVals[i].x : "";
+                var vy = tempVals[i] ? tempVals[i].y : "";
+                var vz = tempVals[i] ? tempVals[i].z : "";
+               
+                formHtml += `<div class="tool-row">
+                    <span style="width: 50px; display:inline-block; color:#475569; font-size:15px;">T${i}:</span>
+                    <span style="color:#94a3b8; font-size:12px;">X</span> <input type="number" id="x${i}" step="0.01" value="${vx}" oninput="calculateOffsets()">
+                    <span style="color:#94a3b8; font-size:12px;">Y</span> <input type="number" id="y${i}" step="0.01" value="${vy}" oninput="calculateOffsets()">
+                    <span style="color:#94a3b8; font-size:12px;">Z</span> <input type="number" id="z${i}" step="0.01" value="${vz}" oninput="calculateOffsets()">
+                    <button type="button" class="btn-tool printer-btn" onclick="selectTool(${i})" title="Pick up T${i}" ${printerOk ? "" : "disabled"}>T${i}</button>
+                    <button type="button" class="btn-tool printer-btn" onclick="getPos(${i})" title="Take the current X/Y position" ${printerOk ? "" : "disabled"}>Pos</button>
+                    <button type="button" class="btn-tool btn-z printer-btn" onclick="measureZ(${i})" title="Nozzle centred over the camera: move to the pin and measure Z" ${printerOk ? "" : "disabled"}>Z</button>
+                    </div>`;
+            }
+            document.getElementById("calcForm").innerHTML = formHtml;
+
+            var tableHtml = "";
+            for(var i=1; i<count; i++) {
+                tableHtml += `
+                    <tr>
+                        <td style="color:#475569; font-weight:bold;">T${i}</td>
+                        <td class="result-val" id="resX${i}">--</td>
+                        <td class="result-val" id="resY${i}">--</td>
+                        <td class="result-val" id="resZ${i}">--</td>
+                        <td><button class="btn-copy" onclick="copyToolOffset(${i}, this)">Copy T${i}</button></td>
+                    </tr>`;
+            }
+            document.getElementById("resultsTableBody").innerHTML = tableHtml;
+
+            calculateOffsets();
+        }
+
+        function calculateOffsets() {
+            var count = parseInt(document.getElementById("toolCount").value);
+            var x0 = document.getElementById("x0").value;
+            var y0 = document.getElementById("y0").value;
+            var z0 = document.getElementById("z0").value;
+
+            for (var i = 1; i < count; i++) {
+                var xi = document.getElementById("x" + i).value;
+                var yi = document.getElementById("y" + i).value;
+                var zi = document.getElementById("z" + i).value;
+
+                document.getElementById("resX" + i).innerText = (x0 !== "" && xi !== "") ? (parseFloat(xi) - parseFloat(x0)).toFixed(3) : "--";
+                document.getElementById("resY" + i).innerText = (y0 !== "" && yi !== "") ? (parseFloat(yi) - parseFloat(y0)).toFixed(3) : "--";
+                document.getElementById("resZ" + i).innerText = (z0 !== "" && zi !== "") ? (parseFloat(zi) - parseFloat(z0)).toFixed(3) : "--";
+            }
+        }
+
+        function copyToolOffset(toolId, btnElement) {
+            var rx = document.getElementById("resX" + toolId).innerText;
+            var ry = document.getElementById("resY" + toolId).innerText;
+            var rz = document.getElementById("resZ" + toolId).innerText;
+
+            if (rx === "--" && ry === "--" && rz === "--") {
+                alert("No data to copy for T" + toolId + "!");
+                return;
+            }
+
+            var output = `variable_xoffset: ${rx !== "--" ? rx : "0.00"}\n`;
+            output += `variable_yoffset: ${ry !== "--" ? ry : "0.00"}\n`;
+            output += `variable_zoffset: ${rz !== "--" ? rz : "0.00"}`;
+
+            navigator.clipboard.writeText(output).then(function() {
+                var originalText = btnElement.innerText;
+                var originalBg = btnElement.style.background;
+                btnElement.innerText = "Copied!";
+                btnElement.style.background = "#10b981";
+                setTimeout(function() { btnElement.innerText = originalText; btnElement.style.background = originalBg; }, 2000);
+            });
+        }
+
+        function toggleConnectionType() {
+            var type = document.getElementById("connType").value;
+            localStorage.setItem("klipperConnType", type);
+
+            // Stop whatever source was running before
+            if(localStreamRef) { localStreamRef.getTracks().forEach(track => track.stop()); localStreamRef = null; }
+            stopWebRTC();
+            document.getElementById("networkSetup").style.display = (type === "network") ? "flex" : "none";
+            document.getElementById("webrtcSetup").style.display = (type === "webrtc") ? "flex" : "none";
+            document.getElementById("localSetup").style.display = (type === "local") ? "flex" : "none";
+            document.getElementById("videoStreamImg").style.display = (type === "network") ? "block" : "none";
+            document.getElementById("videoStreamVid").style.display = (type === "network") ? "none" : "block";
+            document.getElementById("videoStreamVid").srcObject = null;
+
+            if (type === "network") {
+                updateNetworkCamera();
+            } else if (type === "webrtc") {
+                document.getElementById("videoStreamImg").src = "";
+                startWebRTC();
+            } else {
+                document.getElementById("videoStreamImg").src = "";
+                loadLocalCameras();
+            }
+            resetZoomAndExposure();
+        }
+
+        // --- WebRTC (WHEP) playback, e.g. from MediaMTX on a Raspberry Pi ---
+        let webrtcPc = null;
+        let webrtcRetryTimer = null;
+
+        function setCamStatus(html) { document.getElementById("camStatus").innerHTML = html; }
+
+        function stopWebRTC() {
+            if (webrtcRetryTimer) { clearTimeout(webrtcRetryTimer); webrtcRetryTimer = null; }
+            if (webrtcPc) { webrtcPc.close(); webrtcPc = null; }
+            var frame = document.getElementById("videoStreamFrame");
+            frame.style.display = "none";
+            frame.removeAttribute("src");
+        }
+
+        // Show MediaMTX's own player page instead of connecting directly.
+        // It handles the connection and reconnects by itself.
+        function useWebRTCPlayerFrame(url) {
+            if (webrtcPc) { webrtcPc.close(); webrtcPc = null; }
+            var frame = document.getElementById("videoStreamFrame");
+            document.getElementById("videoStreamVid").style.display = "none";
+            frame.style.display = "block";
+            frame.onload = function() { setCamStatus("<span style='color:#10b981'>Connected! (WebRTC player)</span>"); };
+            frame.src = url + "?controls=false&muted=true&autoplay=true&playsinline=true";
+            setCamStatus("Loading player from " + url + " ...");
+        }
+
+        // Accepts "192.168.2.147", "192.168.2.147:8889/cam" or a full URL
+        function normalizeWebRTCUrl(raw) {
+            var u = raw.trim();
+            if (u === "") return "";
+            if (!/^https?:\/\//.test(u)) u = "http://" + u;
+            var parsed = new URL(u);
+            if (!parsed.port) parsed.port = "8889";
+            var path = parsed.pathname.replace(/\/whep\/?$/, "").replace(/\/+$/, "");
+            if (path === "") path = "/cam";
+            return parsed.protocol + "//" + parsed.host + path + "/";
+        }
+
+        async function startWebRTC() {
+            stopWebRTC();
+            var input = document.getElementById("webrtcUrl");
+            var url;
+            try { url = normalizeWebRTCUrl(input.value); }
+            catch (e) { setCamStatus("<span style='color:#ef4444'>Invalid stream URL</span>"); return; }
+            if (url === "") return;
+            input.value = url;
+            localStorage.setItem("mataWebrtcUrl", url);
+            setCamStatus("Connecting to " + url + " ...");
+            document.getElementById("videoStreamVid").style.display = "block";
+
+            var pc = new RTCPeerConnection();
+            webrtcPc = pc;
+            pc.addTransceiver("video", { direction: "recvonly" });
+            pc.ontrack = function(e) {
+                var videoEl = document.getElementById("videoStreamVid");
+                videoEl.srcObject = e.streams[0] || new MediaStream([e.track]);
+                videoEl.play().catch(function() {});
+            };
+            pc.onconnectionstatechange = function() {
+                if (pc !== webrtcPc) return;
+                if (pc.connectionState === "connected") {
+                    setCamStatus("<span style='color:#10b981'>Connected! (WebRTC)</span>");
+                } else if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
+                    scheduleWebRTCRetry("Connection lost");
+                }
+            };
+
+            try {
+                await pc.setLocalDescription(await pc.createOffer());
+                // Send the offer with all ICE candidates (no trickle ICE needed)
+                await new Promise(function(resolve) {
+                    if (pc.iceGatheringState === "complete") return resolve();
+                    var done = function() { if (pc.iceGatheringState === "complete") resolve(); };
+                    pc.addEventListener("icegatheringstatechange", done);
+                    setTimeout(resolve, 2000);
+                });
+                var res;
+                try {
+                    res = await fetch(url + "whep", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/sdp" },
+                        body: pc.localDescription.sdp
+                    });
+                } catch (netErr) {
+                    // Blocked by CORS (e.g. Mata opened as a local file) or server not reachable:
+                    // fall back to the MediaMTX player page, which also retries by itself
+                    console.warn("WHEP request failed, using player frame", netErr);
+                    if (pc === webrtcPc) useWebRTCPlayerFrame(url);
+                    return;
+                }
+                if (res.status !== 201) throw new Error("Server answered HTTP " + res.status + (res.status === 404 ? " (stream path not found)" : ""));
+                var answer = await res.text();
+                if (pc !== webrtcPc) return;
+                await pc.setRemoteDescription({ type: "answer", sdp: answer });
+            } catch (e) {
+                console.error("WebRTC error", e);
+                if (pc === webrtcPc) scheduleWebRTCRetry(e.message || "Connection failed");
+            }
+        }
+
+        function scheduleWebRTCRetry(reason) {
+            if (webrtcRetryTimer) return;
+            setCamStatus("<span style='color:#ef4444'>" + reason + " - retrying in 3 s ...</span>");
+            webrtcRetryTimer = setTimeout(function() {
+                webrtcRetryTimer = null;
+                if (document.getElementById("connType").value === "webrtc") startWebRTC();
+            }, 3000);
+        }
+
+        function updateNetworkCamera() {
+            var ip = document.getElementById("ipAddress").value.trim().replace(/^https?:\/\//, '').split('/')[0];
+            document.getElementById("ipAddress").value = ip;
+            if(ip === "") return;
+
+            var camId = parseInt(document.getElementById("camSelect").value);
+            localStorage.setItem('klipperCamIP', ip);
+            localStorage.setItem('klipperCamIndex', camId);
+           
+            var proxyPath = (camId === 1) ? "/webcam/" : "/webcam" + camId + "/";
+            var directPort = 8080 + (camId - 1);
+            var img = document.getElementById("videoStreamImg");
+           
+            img.onload = function() { document.getElementById("camStatus").innerHTML = "<span style='color:#10b981'>Connected!</span>"; };
+            img.onerror = function() { img.onerror = null; img.src = "http://" + ip + ":" + directPort + "/?action=stream"; };
+            img.src = "http://" + ip + proxyPath + "?action=stream";
+        }
+
+        async function loadLocalCameras() {
+            try {
+                await navigator.mediaDevices.getUserMedia({video: true});
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const videoDevices = devices.filter(device => device.kind === 'videoinput');
+                const camSelect = document.getElementById("localCamSelect");
+                camSelect.innerHTML = "";
+               
+                videoDevices.forEach((device, index) => {
+                    let option = document.createElement("option");
+                    option.value = device.deviceId;
+                    option.text = device.label || `Camera ${index + 1}`;
+                    camSelect.appendChild(option);
+                });
+                startLocalCamera();
+            } catch (err) { console.error("Local camera error", err); }
+        }
+
+        async function startLocalCamera() {
+            var deviceId = document.getElementById("localCamSelect").value;
+            var videoEl = document.getElementById("videoStreamVid");
+            if (localStreamRef) localStreamRef.getTracks().forEach(track => track.stop());
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: deviceId ? { exact: deviceId } : undefined, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+                localStreamRef = stream;
+                videoEl.srcObject = stream;
+                document.getElementById("camStatus").innerHTML = "<span style='color:#10b981'>USB Camera connected!</span>";
+            } catch(e) { console.error(e); }
+        }
+
+        // --- Printer connection (Moonraker HTTP API) ---
+        // Mata opened as a local file has the origin "null": Moonraker only answers it
+        // when "null" is listed under [authorization] cors_domains in moonraker.conf.
+        let printerOk = false;
+        let printerBusy = false;
+        let camPos = {};   // toolhead position per tool from 'Pos' (nozzle centred over the camera)
+
+        function setPrinterStatus(html) { document.getElementById("printerStatus").innerHTML = html; }
+
+        function updatePrinterButtons() {
+            document.querySelectorAll(".printer-btn").forEach(function(b) { b.disabled = !printerOk || printerBusy; });
+        }
+
+        function printerBase() {
+            var raw = document.getElementById("printerIp").value.trim();
+            if (raw === "") throw new Error("Enter the printer IP first");
+            if (!/^https?:\/\//.test(raw)) raw = "http://" + raw;
+            var u = new URL(raw);
+            if (!u.port) u.port = "7125";
+            return u.protocol + "//" + u.host;
+        }
+
+        async function printerFetch(path, options) {
+            var res;
+            try { res = await fetch(printerBase() + path, options || {}); }
+            catch (e) { throw new Error("Printer not reachable - IP right? 'null' in moonraker.conf cors_domains? Edge: allow local network access"); }
+            var data = null;
+            try { data = await res.json(); } catch (e) {}
+            if (!res.ok) throw new Error((data && data.error && data.error.message) ? data.error.message : "HTTP " + res.status);
+            return data.result;
+        }
+
+        function printerGcode(script) {
+            return printerFetch("/printer/gcode/script?script=" + encodeURIComponent(script), { method: "POST" });
+        }
+
+        async function printerQuery(objects) {
+            var r = await printerFetch("/printer/objects/query?" + objects);
+            return r.status;
+        }
+
+        // Runs one printer action, shows progress / errors and blocks the other buttons meanwhile
+        async function printerAction(label, fn) {
+            if (printerBusy) return;
+            printerBusy = true; updatePrinterButtons();
+            setPrinterStatus(label + " ...");
+            try {
+                var msg = await fn();
+                setPrinterStatus("<span style='color:#10b981'>" + (msg || label + " - done") + "</span>");
+            } catch (e) {
+                setPrinterStatus("<span style='color:#ef4444'>" + label + ": " + e.message + "</span>");
+            } finally {
+                printerBusy = false; updatePrinterButtons();
+            }
+        }
+
+        async function connectPrinter() {
+            localStorage.setItem("mataPrinterIp", document.getElementById("printerIp").value.trim());
+            printerOk = false; updatePrinterButtons();
+            setPrinterStatus("Connecting ...");
+            try {
+                var st = await printerQuery("toolhead=homed_axes&tools_calibrate_z&gcode_macro%20TOOL_OFFSET_SET");
+                printerOk = true;
+                var notes = [];
+                if (!st.tools_calibrate_z) notes.push("[tools_calibrate_z] missing - Z button will not work");
+                if (!st["gcode_macro TOOL_OFFSET_SET"]) notes.push("TOOL_OFFSET_SET missing - Send will not work");
+                if (st.toolhead.homed_axes !== "xyz") notes.push("not homed");
+                setPrinterStatus("<span style='color:#10b981'>Printer connected!</span>" +
+                    (notes.length ? " <span style='color:#f59e0b'>(" + notes.join(", ") + ")</span>" : ""));
+            } catch (e) {
+                setPrinterStatus("<span style='color:#ef4444'>" + e.message + "</span>");
+            }
+            updatePrinterButtons();
+        }
+
+        // Distance camera centre -> Z pin (toolhead coordinates). Not entered by hand: taken from
+        // the T0 measurement ('Pos' over the camera, then 'Z' above the pin) and kept for the
+        // other tools, also after reloading the page. The lift before the move comes from
+        // pin_lift in tools_calibrate.cfg.
+        let pinOffset = null;
+
+        function loadPin() {
+            try {
+                var v = JSON.parse(localStorage.getItem("mataPinOffset") || "null");
+                if (v && isFinite(v.dx) && isFinite(v.dy)) pinOffset = { dx: v.dx, dy: v.dy };
+            } catch (e) {}
+        }
+
+        function savePin(dx, dy) {
+            pinOffset = { dx: dx, dy: dy };
+            try { localStorage.setItem("mataPinOffset", JSON.stringify(pinOffset)); } catch (e) {}
+        }
+
+        function pinParams() {
+            if (!pinOffset) throw new Error("Measure T0 first ('Pos' over the camera, then 'Z' above the pin) - that is where Mata learns the pin position");
+            return "DX=" + pinOffset.dx.toFixed(3) + " DY=" + pinOffset.dy.toFixed(3);
+        }
+
+        function selectTool(i) {
+            printerAction("Picking up T" + i, async function() {
+                await printerGcode("T" + i);
+                return "T" + i + " active - centre it over the camera";
+            });
+        }
+
+        function getPos(i) {
+            printerAction("Reading position of T" + i, async function() {
+                // Toolhead (machine) position: independent of the active tool's gcode offset
+                var st = await printerQuery("toolhead=position");
+                var p = st.toolhead.position;
+                camPos[i] = p.slice(0, 3);
+                document.getElementById("x" + i).value = p[0].toFixed(3);
+                document.getElementById("y" + i).value = p[1].toFixed(3);
+                calculateOffsets();
+                return "T" + i + ": X " + p[0].toFixed(3) + "  Y " + p[1].toFixed(3);
+            });
+        }
+
+        function measureZ(i) {
+            if (i === 0) { measureZRef(); return; }
+            var params;
+            try { params = pinParams(); } catch (e) { setPrinterStatus("<span style='color:#ef4444'>" + e.message + "</span>"); return; }
+            printerAction("Measuring Z of T" + i + " at the pin", async function() {
+                var start = (await printerQuery("toolhead=position")).toolhead.position.slice(0, 3);
+                await printerGcode("TOOLS_CALIBRATE_Z_AT_PIN TOOL=" + i + " REF=0 " + params);
+                var st = await printerQuery("tools_calibrate_z");
+                var z = st.tools_calibrate_z.last_z;
+                document.getElementById("z" + i).value = z.toFixed(4);
+                calculateOffsets();
+                // Safety net: the macro moves back by -DX/-DY - make sure we really are over the camera again
+                var fixed = await moveToolheadTo(start);
+                return "T" + i + ": Z " + z.toFixed(4) + "  ->  Z offset " + st.tools_calibrate_z.last_offset.toFixed(3) + (fixed ? " (return position corrected)" : "");
+            });
+        }
+
+        // T0 is the Z reference (Mata offsets = Tx - T0). The pin position changes every
+        // time the housing is placed, so T0 is moved over the pin by hand once:
+        // 1. T0 centred over the camera -> 'Pos'   2. jog T0 a few mm above the pin -> 'Z'
+        // Mata takes the camera -> pin distance from these two positions, probes, and the
+        // printer moves T0 back to the camera.
+        function measureZRef() {
+            printerAction("Measuring Z reference with T0", async function() {
+                var cam = camPos[0];
+                if (!cam) throw new Error("First centre T0 over the camera and press 'Pos' in the T0 row");
+                var st = await printerQuery("toolhead=position");
+                var p = st.toolhead.position;
+                var dx = p[0] - cam[0], dy = p[1] - cam[1], dz = cam[2] - p[2];
+                if (Math.hypot(dx, dy) < 3) throw new Error("T0 is still over the camera - move it by hand a few mm above the Z pin, then press 'Z' again");
+                savePin(dx, dy);
+                // Probe only (no DX/DY/DZ = the macro does not move back) ...
+                await printerGcode("TOOLS_CALIBRATE_Z_REF_AT_PIN TOOL=0");
+                st = await printerQuery("tools_calibrate_z");
+                var z = st.tools_calibrate_z.last_z;
+                document.getElementById("z0").value = z.toFixed(4);
+                calculateOffsets();
+                // ... then back to the saved camera position (absolute, works for a pin on any side)
+                await moveToolheadTo(cam);
+                return "T0: Z reference " + z.toFixed(4) + ", camera &rarr; pin X " + dx.toFixed(3) + " Y " + dy.toFixed(3) + " - T0 is back over the camera";
+            });
+        }
+
+        function sendOffsets() {
+            var count = parseInt(document.getElementById("toolCount").value);
+            var cmds = [];
+            for (var i = 1; i < count; i++) {
+                var parts = [];
+                ["X", "Y", "Z"].forEach(function(a) {
+                    var v = document.getElementById("res" + a + i).innerText;
+                    if (v !== "--") parts.push(a + "=" + v);
+                });
+                if (parts.length) cmds.push("TOOL_OFFSET_SET TOOL=" + i + " " + parts.join(" "));
+            }
+            if (!cmds.length) { alert("No calculated offsets to send."); return; }
+            if (!confirm("Send these offsets to the printer?\n\n" + cmds.join("\n"))) return;
+            printerAction("Sending offsets", async function() {
+                await printerGcode(cmds.join("\n"));
+                return cmds.length + " tool offset(s) saved on the printer - active from the next pickup";
+            });
+        }
+
+        // --- Printer control: jog, home, QGL, live position ---
+        // XY move in microsteps of ~0.003 mm (40 mm / 200 / 64), so 0.01 mm is the finest useful step
+        const JOG_STEPS = [0.01, 0.05, 0.1, 0.5, 1, 5, 10, 25, 50];
+        let jogStep = 0.1;
+        let jogChain = Promise.resolve();
+        let lastHomed = "";
+        let pollBusy = false;
+
+        function buildJogSteps() {
+            var saved = parseFloat(localStorage.getItem("mataJogStep"));
+            if (JOG_STEPS.indexOf(saved) >= 0) jogStep = saved;
+            var html = "";
+            JOG_STEPS.forEach(function(s) {
+                html += "<button class='btn-step" + (s === jogStep ? " active" : "") + "' onclick='setJogStep(" + s + ")'>" + s + "</button>";
+            });
+            document.getElementById("jogSteps").innerHTML = html + "<span style='font-size:12px; color:#94a3b8; align-self:center; margin-left:6px;'>mm</span>";
+        }
+
+        function setJogStep(s) {
+            jogStep = s;
+            localStorage.setItem("mataJogStep", s);
+            buildJogSteps();
+        }
+
+        function jog(axis, dir) {
+            if (!printerOk || printerBusy) return;
+            if (lastHomed.indexOf(axis.toLowerCase()) < 0) { setPrinterStatus("<span style='color:#ef4444'>Home " + axis + " first</span>"); return; }
+            var dist = (dir * jogStep).toFixed(3);
+            var feed = axis === "Z" ? (jogStep >= 1 ? 900 : 300) : (jogStep >= 1 ? 6000 : 1200);
+            // Relative move, independent of the active tool's offset
+            var script = "SAVE_GCODE_STATE NAME=_MATA_JOG\nG91\nG1 " + axis + dist + " F" + feed + "\nRESTORE_GCODE_STATE NAME=_MATA_JOG";
+            jogChain = jogChain.then(function() {
+                return printerGcode(script).then(pollPosition).catch(function(e) {
+                    setPrinterStatus("<span style='color:#ef4444'>Move " + axis + dist + ": " + e.message + "</span>");
+                });
+            });
+        }
+
+        // Move to an absolute toolhead position. Done as a relative move from the current
+        // toolhead position, so it matches the position display and 'Pos' regardless of
+        // the active tool's offset. Going up: Z first, going down: X/Y first.
+        // Move to an absolute toolhead position (null = axis stays). Relative moves from the
+        // current toolhead position, so active gcode offsets do not matter. Z first when going up.
+        // Returns false if already there.
+        async function moveToolheadTo(target) {
+            var st = await printerQuery("toolhead=position");
+            var p = st.toolhead.position;
+            var d = [0, 1, 2].map(function(a) { return (target[a] === null || target[a] === undefined) ? 0 : target[a] - p[a]; });
+            var xy = (Math.abs(d[0]) > 0.0005 || Math.abs(d[1]) > 0.0005) ? "G1 X" + d[0].toFixed(3) + " Y" + d[1].toFixed(3) + " F6000" : "";
+            var z = Math.abs(d[2]) > 0.0005 ? "G1 Z" + d[2].toFixed(3) + " F900" : "";
+            if (!xy && !z) return false;
+            var moves = (d[2] > 0) ? [z, xy] : [xy, z];
+            await printerGcode(["SAVE_GCODE_STATE NAME=_MATA_GOTO", "G91"].concat(moves.filter(Boolean), ["M400", "RESTORE_GCODE_STATE NAME=_MATA_GOTO"]).join("\n"));
+            await pollPosition();
+            return true;
+        }
+
+        function moveTo(target, label) {
+            printerAction(label, async function() {
+                if (lastHomed !== "xyz") throw new Error("Home all axes first");
+                return (await moveToolheadTo(target)) ? label + " - done" : "Already there";
+            });
+        }
+
+        function gotoPosition() {
+            var target = ["gotoX", "gotoY", "gotoZ"].map(function(id) {
+                var v = document.getElementById(id).value.trim().replace(",", ".");
+                return v === "" ? null : parseFloat(v);
+            });
+            if (target.some(function(v) { return v !== null && isNaN(v); })) { setPrinterStatus("<span style='color:#ef4444'>Go to: invalid number</span>"); return; }
+            if (target.every(function(v) { return v === null; })) { setPrinterStatus("<span style='color:#ef4444'>Go to: enter X, Y and/or Z</span>"); return; }
+            moveTo(target, "Moving to " + target.map(function(v, a) { return v === null ? "" : "XYZ"[a] + v; }).join(" ").trim());
+        }
+
+        function gotoCamera() {
+            var c = camPos[0];
+            if (!c) {
+                var x = parseFloat(document.getElementById("x0").value), y = parseFloat(document.getElementById("y0").value);
+                if (isNaN(x) || isNaN(y)) { setPrinterStatus("<span style='color:#ef4444'>No camera position yet - centre T0 and press 'Pos' in the T0 row</span>"); return; }
+                c = [x, y, null];
+            }
+            moveTo(c, "Moving to the camera");
+        }
+
+        function homeAll() {
+            printerAction("Homing", async function() { await printerGcode("G28"); await pollPosition(); return "Homed"; });
+        }
+
+        function runQgl() {
+            printerAction("QGL", async function() {
+                await printerGcode((lastHomed === "xyz" ? "" : "G28\n") + "QUAD_GANTRY_LEVEL\nG28 Z");
+                await pollPosition();
+                return "QGL done, Z homed again";
+            });
+        }
+
+        async function pollPosition() {
+            if (!printerOk || pollBusy) return;
+            pollBusy = true;
+            try {
+                var st = await printerQuery("toolhead=position,homed_axes");
+                var p = st.toolhead.position;
+                lastHomed = st.toolhead.homed_axes || "";
+                document.getElementById("posReadout").innerHTML =
+                    "X " + p[0].toFixed(3) + " &nbsp; Y " + p[1].toFixed(3) + " &nbsp; Z " + p[2].toFixed(3) +
+                    (lastHomed === "xyz" ? "" : " &nbsp; <span style='color:#ef4444'>(not homed: " + (lastHomed || "none") + ")</span>");
+            } catch (e) {
+                document.getElementById("posReadout").innerHTML = "<span style='color:#ef4444'>Position not available</span>";
+            } finally { pollBusy = false; }
+        }
+        setInterval(pollPosition, 1000);
+
+        // Arrow keys = X/Y, Page Up/Down = Z (not while typing in a field)
+        document.addEventListener("keydown", function(e) {
+            if (!document.getElementById("jogKeys").checked) return;
+            var tag = (e.target.tagName || "").toLowerCase();
+            if (tag === "input" || tag === "select" || tag === "textarea") return;
+            var map = { ArrowUp: ["Y", 1], ArrowDown: ["Y", -1], ArrowLeft: ["X", -1], ArrowRight: ["X", 1], PageUp: ["Z", 1], PageDown: ["Z", -1] };
+            var m = map[e.key];
+            if (!m || e.repeat) return;
+            e.preventDefault();
+            jog(m[0], m[1]);
+        });
+
+        // Camera above the printer control (default) or beside it
+        function setLayout(mode) {
+            var side = mode === "side";
+            document.getElementById("camCtrlWrap").classList.toggle("side", side);
+            document.getElementById("layoutSelect").value = side ? "side" : "above";
+            try { localStorage.setItem("mataLayout", side ? "side" : "above"); } catch (e) {}
+        }
+
+        window.onload = function() {
+            var savedLayout = null;
+            try { savedLayout = localStorage.getItem("mataLayout"); } catch (e) {}
+            setLayout(savedLayout || "above");
+            var savedConnType = localStorage.getItem('klipperConnType');
+            var savedIP = localStorage.getItem('klipperCamIP');
+            var savedCam = localStorage.getItem('klipperCamIndex');
+            var savedTools = localStorage.getItem('klipperToolCount');
+            var savedCrosshair = localStorage.getItem('intaiCrosshair');
+            var savedOpacity = localStorage.getItem('intaiCrosshairOpacity');
+           
+            if (savedConnType) document.getElementById("connType").value = savedConnType;
+            if (savedCam) document.getElementById("camSelect").value = savedCam;
+            if (savedTools) document.getElementById("toolCount").value = savedTools;
+            if (savedIP) document.getElementById("ipAddress").value = savedIP;
+            var savedWebrtcUrl = localStorage.getItem('mataWebrtcUrl');
+            if (savedWebrtcUrl) document.getElementById("webrtcUrl").value = savedWebrtcUrl;
+            // Served from the camera Pi itself (http://<pi>:8000/): default to that host
+            else if (location.protocol.indexOf("http") === 0) document.getElementById("webrtcUrl").value = location.hostname;
+
+            if (savedCrosshair) {
+                document.getElementById("crosshairSelect").value = savedCrosshair;
+                changeCrosshair();
+            }
+            if (savedOpacity) {
+                document.getElementById("opacitySlider").value = savedOpacity;
+                opacityHandler();
+            }
+           
+            var savedPrinterIp = localStorage.getItem("mataPrinterIp");
+            if (savedPrinterIp) document.getElementById("printerIp").value = savedPrinterIp;
+            loadPin();
+
+            if (localStorage.getItem("mataJogKeys") === "0") document.getElementById("jogKeys").checked = false;
+            buildJogSteps();
+            buildInterface();
+            toggleConnectionType();
+            renderHistory();
+            if (savedPrinterIp) connectPrinter();
+        };
+
+        var currentZoomValue = 1;
+        function resetZoomAndExposure() { currentZoomValue = 1; applyStreamStyle(); }
+        function zoomIn() { if (currentZoomValue < 5) { currentZoomValue += 0.5; applyStreamStyle(); } }
+        function zoomOut() { if (currentZoomValue > 1) { currentZoomValue -= 0.5; applyStreamStyle(); } }
+        function exposureHandler() { applyStreamStyle(); }
+
+        function applyStreamStyle() {
+            var filterVal = "brightness(" + (document.getElementById("exposureSlider").value / 10.0) + ")";
+            var transformVal = "scale(" + currentZoomValue + ")";
+            var elements = document.querySelectorAll('.stream-element');
+            elements.forEach(el => { el.style.transform = transformVal; el.style.filter = filterVal; });
+        }
+
+        function saveToHistory() {
+            var count = parseInt(document.getElementById("toolCount").value);
+            var entry = { timestamp: new Date().toLocaleString(), tools: {} };
+            var hasData = false;
+
+            for(var i = 1; i < count; i++) {
+                var rx = document.getElementById("resX" + i).innerText;
+                var ry = document.getElementById("resY" + i).innerText;
+                var rz = document.getElementById("resZ" + i).innerText;
+
+                if(rx !== "--" || ry !== "--" || rz !== "--") {
+                    entry.tools["T" + i] = { x: rx, y: ry, z: rz };
+                    hasData = true;
+                }
+            }
+
+            if(!hasData) { alert("No calculated offsets to save."); return; }
+            var history = JSON.parse(localStorage.getItem("klipperCalHistory") || "[]");
+            history.unshift(entry);
+            if(history.length > 10) history.pop();
+            localStorage.setItem("klipperCalHistory", JSON.stringify(history));
+            renderHistory();
+        }
+
+        function renderHistory() {
+            var history = JSON.parse(localStorage.getItem("klipperCalHistory") || "[]");
+            var container = document.getElementById("historyList");
+            if(history.length === 0) { container.innerHTML = "<p style='color:#94a3b8; font-size: 14px; text-align:center; margin-top:30px;'>No saved offsets yet.</p>"; return; }
+           
+            var html = "";
+            history.forEach(function(item) {
+                html += "<div class='history-card'><span class='timestamp'>" + item.timestamp + "</span>";
+                html += "<table class='history-table'><tr><th>Tool</th><th>X</th><th>Y</th><th>Z</th></tr>";
+                for(var t in item.tools) { html += "<tr><td>" + t + "</td><td>" + item.tools[t].x + "</td><td>" + item.tools[t].y + "</td><td>" + item.tools[t].z + "</td></tr>"; }
+                html += "</table></div>";
+            });
+            container.innerHTML = html;
+        }
+
+        function clearHistory() { if(confirm("Clear history?")) { localStorage.removeItem("klipperCalHistory"); renderHistory(); } }
+
+        var currentState = 0;
+
+        function startHandler() {
+            if (currentState === 0) { document.getElementById("backButton").disabled = false; document.getElementById("resetButton").disabled = false; document.getElementById("startButton").innerHTML = "Next Step"; }
+            currentState++; stateHandler();
+        }
+
+        function backHandler() { if(currentState > 0) { currentState--; stateHandler(); } }
+        function resetHandler() { location.reload(); }
+
+        function stateHandler() {
+            var box = document.getElementById("textBox");
+           
+            var steps = [
+                "Ready to start. Tip: Open your Klipper Dashboard on the other half of your screen.",
+                "<strong>Step 1.</strong> Home yr printer and do the neccesary z tilt adjust or quad gantry level.",
+                "<strong>Step 2.</strong> Place Intai on the bed. Increase the Z height to slightly above the lens of the camera.",
+                "<strong>Step 3.</strong> Using T0, move the tool manually using the console until the nozzle orifice is in the center of the crosshair.",
+                "<strong>Step 4.</strong> Record the X and Y position for T0 manually, or press 'Pos' in the T0 row (printer connected). With the Z pin housing: now jog T0 by hand a few mm above the Z pin and press 'Z' in the T0 row - it measures the Z reference, learns the camera &rarr; pin distance and moves T0 back to the camera.",
+                "<strong>Step 5.</strong> Dropoff T0 and pickup the next tool now (or press the 'T1' button).",
+                "<strong>Step 6.</strong> Move T1 manually using the console until the nozzle orifice is in the center of the crosshair.",
+                "<strong>Step 7.</strong> Record the X and Y position for T1 ('Pos'), then press 'Z' for its Z offset.",
+                "<strong>Step 8.</strong> Repeat the steps for all the remaining tools (if any).",
+                "<strong>Step 9.</strong> Press 'Send Offsets to Printer' to save them with TOOL_OFFSET_SET, or use the copy button to paste them in the tools config file manually.",
+                "<strong>Step 10.</strong> Done. Check the offsets with TOOL_OFFSETS_SHOW in the console. Without the Z pin, do the Z calibration on your console next."
+            ];
+           
+            if(currentState >= 10) {
+                box.innerHTML = steps[10];
+                document.getElementById("startButton").disabled = true;
+            } else {
+                box.innerHTML = steps[currentState];
+            }
+        }
+    </script>
+</body>
+</html>
