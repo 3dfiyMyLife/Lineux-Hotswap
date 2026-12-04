@@ -233,3 +233,7 @@ fi
 
 echo
 echo "Done."
+echo
+echo "Optional (OrcaSlicer): add this line to the machine start G-code,"
+echo "before PRINT_START, so prints without a prime tower never restore:"
+echo "  SPEED_FACTOR_PRINT PRIME_TOWER={enable_prime_tower}"
