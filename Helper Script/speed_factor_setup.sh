@@ -25,6 +25,9 @@
 #   --no-restart       do not restart Klipper at the end
 #   --dry-run          only show what would be changed (as diff)
 #
+# NOT done by the script (add it by hand in the slicer start G-code,
+# before PRINT_START):  SPEED_FACTOR_PRINT PRIME_TOWER={enable_prime_tower}
+#
 # Every changed file is backed up as <file>.bak-<date> first.
 # Running the script again is safe (already done steps are skipped).
 # No sudo needed: only config files are changed, Klipper is restarted
@@ -52,7 +55,7 @@ while [ $# -gt 0 ]; do
     --no-dock)    DO_DOCK=0; shift ;;
     --no-restart) DO_RESTART=0; shift ;;
     --dry-run)    DRY=1; shift ;;
-    -h|--help)    sed -n '2,33p' "$0"; exit 0 ;;
+    -h|--help)    sed -n '2,34p' "$0"; exit 0 ;;
     *) echo "Unknown option: $1 (see --help)"; exit 1 ;;
   esac
 done
@@ -234,6 +237,8 @@ fi
 echo
 echo "Done."
 echo
-echo "Optional (OrcaSlicer): add this line to the machine start G-code,"
-echo "before PRINT_START, so prints without a prime tower never restore:"
+echo "REQUIRED - add by hand in the slicer (the script cannot do it):"
+echo "OrcaSlicer: Printer settings > Machine G-code > Machine start G-code,"
+echo "as line BEFORE PRINT_START:"
 echo "  SPEED_FACTOR_PRINT PRIME_TOWER={enable_prime_tower}"
+echo "Example: Klipper/README.md, section \"Slicer start G-code\"."
