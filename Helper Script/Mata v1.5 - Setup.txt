@@ -154,7 +154,8 @@ Options: --no-cors (leave moonraker.conf alone), --help.
 ----------------
 1. Connect the camera (Network (WebRTC), IP of the camera Pi) and the
    printer (Printer IP).
-2. Home All, QGL + Home Z. Heat the nozzles (e.g. 150 C).
+2. Home All, "QGL + Home Z" (Trident: "Z Tilt + Home Z"). Heat the
+   nozzles (e.g. 150 C).
 3. T0: centre the nozzle over the camera (Printer Control, 0.01 mm
    steps or arrow keys), press "Pos".
 4. Move T0 by hand a few mm above the Z pin, press "Z" in the T0 row.
@@ -172,8 +173,10 @@ Notes:
 - After a Klipper restart the Z reference is gone - measure T0 again.
 - XY move in microsteps of ~0.003 mm (rotation_distance 40, 64
   microsteps), so 0.01 mm is the finest useful jog step.
-- "QGL + Home Z" runs QUAD_GANTRY_LEVEL (Voron 2.4). On a printer with
-  Z_TILT_ADJUST use the console for the leveling.
+- The leveling button is set when the printer is connected:
+  [quad_gantry_level] (Voron 2.4): "QGL + Home Z" runs QUAD_GANTRY_LEVEL,
+  [z_tilt] (Trident): "Z Tilt + Home Z" runs Z_TILT_ADJUST,
+  neither: the button is hidden.
 
 
 6. How the offsets are used

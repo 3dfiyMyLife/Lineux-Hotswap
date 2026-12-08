@@ -3,7 +3,7 @@
     Mata - Nozzle Offset Calibration Tool
     Original Mata (up to v1.4) by Yiouko.
     v1.5 is based on Mata v1.4 and adds: WebRTC (WHEP) camera source,
-    printer connection via Moonraker (jog, home, QGL, position, sending
+    printer connection via Moonraker (jog, home, QGL / Z tilt, position, sending
     offsets) and Z offset calibration with the Z pin in the camera housing.
 -->
 <html lang="en">
@@ -232,7 +232,7 @@
     <div id="cameraBlock">
     <!-- Video Area -->
     <div id="videoContainer">
-        <img id="videoStreamImg" class="stream-element" crossorigin="anonymous">
+        <img id="videoStreamImg" class="stream-element">
         <video id="videoStreamVid" class="stream-element" autoplay playsinline muted style="display: none;"></video>
         <!-- Fallback for WebRTC: MediaMTX's own player, used when the direct connection is blocked
              (MediaMTX rejects the "null" origin of a Mata file opened from disk) -->
@@ -302,7 +302,7 @@
     </div>
     </div>
 
-    <!-- Printer Control: move the toolhead in small steps, home and QGL (needs the printer connection) -->
+    <!-- Printer Control: move the toolhead in small steps, home and QGL / Z tilt (needs the printer connection) -->
     <div class="ui-panel" id="printerControlPanel">
         <div class="ui-panel-title">Printer Control</div>
         <div class="pos-readout" id="posReadout">X --- &nbsp; Y --- &nbsp; Z ---</div>
@@ -326,7 +326,7 @@
             </div>
             <div class="jog-col">
                 <button class="btn-secondary printer-btn" onClick="homeAll()" disabled>Home All (G28)</button>
-                <button class="btn-secondary printer-btn" onClick="runQgl()" disabled>QGL + Home Z</button>
+                <button id="levelBtn" class="btn-secondary printer-btn" onClick="runLeveling()" disabled title="QUAD_GANTRY_LEVEL (Voron 2.4) or Z_TILT_ADJUST (Trident), detected when the printer is connected">QGL / Z Tilt + Home Z</button>
                 <div style="display: flex; align-items: center; gap: 2px; flex-wrap: wrap;">
                     <span style="color:#94a3b8; font-size:12px;">X</span><input type="number" id="gotoX" step="0.01" style="width: 70px;">
                     <span style="color:#94a3b8; font-size:12px;">Y</span><input type="number" id="gotoY" step="0.01" style="width: 70px;">
@@ -625,7 +625,8 @@
         }
 
         function updateNetworkCamera() {
-            var ip = document.getElementById("ipAddress").value.trim().replace(/^https?:\/\//, '').split('/')[0];
+            // host only: scheme, path and port are removed (Mata adds /webcam/ or the port 8080+ itself)
+            var ip = document.getElementById("ipAddress").value.trim().replace(/^https?:\/\//, '').split('/')[0].replace(/:\d+$/, '');
             document.getElementById("ipAddress").value = ip;
             if(ip === "") return;
 
@@ -638,8 +639,18 @@
             var img = document.getElementById("videoStreamImg");
            
             img.onload = function() { document.getElementById("camStatus").innerHTML = "<span style='color:#10b981'>Connected!</span>"; };
-            img.onerror = function() { img.onerror = null; img.src = "http://" + ip + ":" + directPort + "/?action=stream"; };
-            img.src = "http://" + ip + proxyPath + "?action=stream";
+            var url1 = "http://" + ip + proxyPath + "?action=stream";
+            var url2 = "http://" + ip + ":" + directPort + "/?action=stream";
+            img.onerror = function() {
+                img.onerror = function() {
+                    img.onerror = null;
+                    document.getElementById("camStatus").innerHTML = "<span style='color:#ef4444'>No picture from " + url1 + " or " + url2 + " - check the IP / Cam number and that the camera runs (Fluidd)</span>";
+                };
+                document.getElementById("camStatus").innerHTML = "Trying " + url2 + " ...";
+                img.src = url2;
+            };
+            document.getElementById("camStatus").innerHTML = "Connecting to " + url1 + " ...";
+            img.src = url1;
         }
 
         async function loadLocalCameras() {
@@ -734,8 +745,9 @@
             printerOk = false; updatePrinterButtons();
             setPrinterStatus("Connecting ...");
             try {
-                var st = await printerQuery("toolhead=homed_axes&tools_calibrate_z&gcode_macro%20TOOL_OFFSET_SET");
+                var st = await printerQuery("toolhead=homed_axes&tools_calibrate_z&gcode_macro%20TOOL_OFFSET_SET&quad_gantry_level&z_tilt&z_tilt_ng");
                 printerOk = true;
+                setLeveling(st);
                 var notes = [];
                 if (!st.tools_calibrate_z) notes.push("[tools_calibrate_z] missing - Z button will not work");
                 if (!st["gcode_macro TOOL_OFFSET_SET"]) notes.push("TOOL_OFFSET_SET missing - Send will not work");
@@ -853,7 +865,7 @@
             });
         }
 
-        // --- Printer control: jog, home, QGL, live position ---
+        // --- Printer control: jog, home, QGL / Z tilt, live position ---
         // XY move in microsteps of ~0.003 mm (40 mm / 200 / 64), so 0.01 mm is the finest useful step
         const JOG_STEPS = [0.01, 0.05, 0.1, 0.5, 1, 5, 10, 25, 50];
         let jogStep = 0.1;
@@ -941,11 +953,26 @@
             printerAction("Homing", async function() { await printerGcode("G28"); await pollPosition(); return "Homed"; });
         }
 
-        function runQgl() {
-            printerAction("QGL", async function() {
-                await printerGcode((lastHomed === "xyz" ? "" : "G28\n") + "QUAD_GANTRY_LEVEL\nG28 Z");
+        // Gantry leveling of the connected printer, detected in connectPrinter():
+        // [quad_gantry_level] (Voron 2.4) or [z_tilt] / [z_tilt_ng] (Trident, ...)
+        let leveling = null;
+
+        function setLeveling(st) {
+            if (st && st.quad_gantry_level) leveling = { cmd: "QUAD_GANTRY_LEVEL", name: "QGL" };
+            else if (st && (st.z_tilt || st.z_tilt_ng)) leveling = { cmd: "Z_TILT_ADJUST", name: "Z Tilt" };
+            else leveling = null;
+            var b = document.getElementById("levelBtn");
+            b.textContent = leveling ? leveling.name + " + Home Z" : "QGL / Z Tilt + Home Z";
+            b.style.display = (st && !leveling) ? "none" : "";
+        }
+
+        function runLeveling() {
+            if (!leveling) { setPrinterStatus("<span style='color:#ef4444'>No [quad_gantry_level] or [z_tilt] in the printer config</span>"); return; }
+            var lv = leveling;
+            printerAction(lv.name, async function() {
+                await printerGcode((lastHomed === "xyz" ? "" : "G28\n") + lv.cmd + "\nG28 Z");
                 await pollPosition();
-                return "QGL done, Z homed again";
+                return lv.name + " done, Z homed again";
             });
         }
 
