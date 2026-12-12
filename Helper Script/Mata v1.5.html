@@ -217,6 +217,8 @@
         </div>
 
         <div id="camStatus" style="color: #94a3b8; margin-top: 10px; font-weight: 600; font-size: 14px;">Waiting for connection...</div>
+        <!-- Shown when "Network (IP)" gets no picture: crowsnest does not find a camera plugged in after boot -->
+        <button id="camRestartBtn" class="btn-primary" style="display: none; margin-top: 8px;" onclick="restartCameraService()">Restart camera service (crowsnest)</button>
 
         <!-- Printer (Moonraker): read positions, change tools, measure Z at the pin, send offsets -->
         <div class="setup-row" style="margin-top: 16px; padding-top: 14px; border-top: 1px solid #334155;">
@@ -496,6 +498,7 @@
             // Stop whatever source was running before
             if(localStreamRef) { localStreamRef.getTracks().forEach(track => track.stop()); localStreamRef = null; }
             stopWebRTC();
+            showCamRestart(false);
             document.getElementById("networkSetup").style.display = (type === "network") ? "flex" : "none";
             document.getElementById("webrtcSetup").style.display = (type === "webrtc") ? "flex" : "none";
             document.getElementById("localSetup").style.display = (type === "local") ? "flex" : "none";
@@ -648,19 +651,47 @@
             var directPort = 8080 + (camId - 1);
             var img = document.getElementById("videoStreamImg");
            
-            img.onload = function() { document.getElementById("camStatus").innerHTML = "<span style='color:#10b981'>Connected!</span>"; };
+            showCamRestart(false);
+            img.onload = function() { showCamRestart(false); document.getElementById("camStatus").innerHTML = "<span style='color:#10b981'>Connected!</span>"; };
             var url1 = "http://" + ip + proxyPath + "?action=stream";
             var url2 = "http://" + ip + ":" + directPort + "/?action=stream";
             img.onerror = function() {
                 img.onerror = function() {
                     img.onerror = null;
                     document.getElementById("camStatus").innerHTML = "<span style='color:#ef4444'>No picture from " + url1 + " or " + url2 + " - check the IP / Cam number and that the camera runs (Fluidd)</span>";
+                    showCamRestart(document.getElementById("connType").value === "network");
                 };
                 document.getElementById("camStatus").innerHTML = "Trying " + url2 + " ...";
                 img.src = url2;
             };
             document.getElementById("camStatus").innerHTML = "Connecting to " + url1 + " ...";
             img.src = url1;
+        }
+
+        function showCamRestart(show) {
+            document.getElementById("camRestartBtn").style.display = show ? "inline-block" : "none";
+        }
+
+        // Restart crowsnest through Moonraker on the machine the camera is connected to ("Cam IP").
+        // Only on a click: a missing picture can also be a wrong IP, Cam number or cable.
+        async function restartCameraService() {
+            var ip = document.getElementById("ipAddress").value.trim();
+            if (ip === "") return;
+            var btn = document.getElementById("camRestartBtn");
+            btn.disabled = true;
+            setCamStatus("Restarting crowsnest on " + ip + " ...");
+            try {
+                var res = await fetch("http://" + ip + ":7125/machine/services/restart?service=crowsnest",
+                    { method: "POST", signal: AbortSignal.timeout(20000) });
+                if (!res.ok) throw new Error("Moonraker answered HTTP " + res.status);
+                setCamStatus("crowsnest restarted - connecting again in a few seconds ...");
+                await new Promise(function(resolve) { setTimeout(resolve, 8000); });
+                if (document.getElementById("connType").value === "network") updateNetworkCamera();
+            } catch (e) {
+                setCamStatus("<span style='color:#ef4444'>Restart failed (" + e.message + ") - on the camera computer run: sudo systemctl restart crowsnest</span>");
+            } finally {
+                btn.disabled = false;
+            }
         }
 
         async function loadLocalCameras() {
