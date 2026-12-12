@@ -531,12 +531,22 @@
 
         // Show MediaMTX's own player page instead of connecting directly.
         // It handles the connection and reconnects by itself.
-        function useWebRTCPlayerFrame(url) {
+        async function useWebRTCPlayerFrame(url) {
+            var pc = webrtcPc;
+            // A frame also fires "load" for an error page, so first check that a server answers.
+            // "no-cors" is enough for that and is not blocked by the origin of a local file.
+            try {
+                await fetch(url, { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(5000) });
+            } catch (e) {
+                if (pc === webrtcPc) scheduleWebRTCRetry("No WebRTC server at " + url + " - for a normal camera choose 'Network (IP)'");
+                return;
+            }
+            if (pc !== webrtcPc) return;   // source changed in the meantime
             if (webrtcPc) { webrtcPc.close(); webrtcPc = null; }
             var frame = document.getElementById("videoStreamFrame");
             document.getElementById("videoStreamVid").style.display = "none";
             frame.style.display = "block";
-            frame.onload = function() { setCamStatus("<span style='color:#10b981'>Connected! (WebRTC player)</span>"); };
+            frame.onload = function() { setCamStatus("<span style='color:#f59e0b'>WebRTC player loaded - if there is no picture, check the stream URL</span>"); };
             frame.src = url + "?controls=false&muted=true&autoplay=true&playsinline=true";
             setCamStatus("Loading player from " + url + " ...");
         }
