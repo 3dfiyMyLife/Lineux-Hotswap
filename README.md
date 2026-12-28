@@ -29,19 +29,6 @@ If you intend to use a fixed dock configuration, pls do check or ask in discord 
 This project is for makers and tinkerers who want to explore custom multi-tool 3D printing solutions.
 
 
-If you’re simply looking for a plug-and-play machine, there are other great options available:
-
-### Manufacture-ready Hotendchanger printers:
-[Sovol M1D](https://www.sovol3d.com/pages/sovol-m1d-landing-page?srsltid=AfmBOoqZ_owXCRdUsQsdJSqoWr06F0eF8zPx7i_6FkYhXspifB6cRIWM)
-
-### Other DIY hotendchanger projects:
-
-[Cx Changer](https://github.com/cx330-TXY/CxChanger)
-
-[Medusa HC](https://github.com/Irbis3D/MedusaHC)
-
-[Yudx](https://github.com/dumplinglab/YUDX-tool-changer)
-
 # All derivatives belong to their respective owners.<br/>
 [Voron](https://github.com/vorondesign)<br/>
 [Vzbot](https://github.com/VzBot3D)<br/>
@@ -60,7 +47,7 @@ Aside from costs at BOM, you will need these items. These are not included in th
 BOM is [here](https://github.com/3dfiyMyLife/Lineux-Hotswap/tree/main/BOM)
 
 # Current stage
-Lineux Hotswap: Open Beta
+Lineux Hotswap: Released
 
 BTC: Released
 
