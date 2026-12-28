@@ -1,12 +1,13 @@
 # Overview
 
-## Lineux Hotswap (Open Beta Release)
+## Lineux Hotswap
 All cads released are based on a Voron 2.4 and Vzbot. You might need to adapt the dock and carriage to yr own printers. You can also check usermods section for any other printers cad/stl that may have been contributed by the community if they are not available here. Pls also do check in discord for any mods/contributions by the community.
 
 Designs, mechanism and bom do get updated as we progress. Do take note. (It's a good practice to ask before committing to the build as design and hardwares may change)
 
 # Printed Parts
 Ensure the printed parts are printed without any warping to ensure proper and perfectly aligned components during installation.
+Ensure all heat inserts are inserted properly and straight in to ensure the coupling are aligned correctly. A heat insert press is highly recommended to be used.
 
 It is recommended to do a test print on a small part for fitting, material shrinkage and tolerance measurement before commiting to the full printed parts.
 

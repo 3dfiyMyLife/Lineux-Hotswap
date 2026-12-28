@@ -96,7 +96,10 @@ https://github.com/user-attachments/assets/85e045ab-b232-4179-8a6f-3297ebb0ea23
 
 Printed by 3dfiy My Life on vzbot330
 
-![](https://github.com/3dfiyMyLife/Lineux-Hotswap/blob/main/Images/3dfiy_dragon.jpg)
+![](https://github.com/3dfiyMyLife/Lineux-Hotswap/blob/main/Images/3dfiy_dragon.jpg)<br/>
+![](https://github.com/3dfiyMyLife/Lineux-Hotswap/blob/main/Images/3dfiy_snake.jpg)<br/>
+![](https://github.com/3dfiyMyLife/Lineux-Hotswap/blob/main/Images/3dfiy_spiderman.jpg)<br/>
+![](https://github.com/3dfiyMyLife/Lineux-Hotswap/blob/main/Images/3dfiy_catpool_triceratops.jpg)<br/>
 
 Printed by irrenhaus on voron trident r2
 
