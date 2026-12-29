@@ -18,13 +18,6 @@ Wall count: 4
 Solid top/bottom layers: 5
 ```
 
-Recommended slicer settings for gear_plate.stl, latch_plate.stl and [a]_latch.stl
-```
-Layer height: 0.2mm
-Extrusion width: 0.4mm
-Infill pecentage: 100%
-```
-
 ## Print Orientation
 # Tool Support Placement<br/>
 ![](https://github.com/3dfiyMyLife/Lineux-Hotswap/blob/main/Images/tool_support.png)<br/>
