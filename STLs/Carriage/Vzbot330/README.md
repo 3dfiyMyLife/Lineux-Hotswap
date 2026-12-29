@@ -1,0 +1,42 @@
+# Overview
+Some parts have their own sacrificial cutout layer or cutaway support while some parts require print support in the slicer itself.
+
+# Printed Parts
+Ensure the printed parts are printed without any warping to ensure proper and perfectly aligned components during installation.
+Ensure all heat inserts are inserted properly and straight in to ensure the coupling are aligned correctly. A heat insert press is highly recommended to be used.
+The led diffuser.stl is recommended to be printed with translucent or clear filament.
+
+It is recommended to do a test print on a small part for fitting, material shrinkage and tolerance measurement before commiting to the full printed parts.
+
+Recommended slicer settings are as follows (Props to Voron team):
+```
+Layer height: 0.2mm
+Extrusion width: 0.4mm
+Infill pecentage: 40%
+Infill type: Adaptive Cubic, grid, gyroid, honeycomb, triangle, or cubic
+Wall count: 4
+Solid top/bottom layers: 5
+```
+
+Recommended slicer settings for gear_plate.stl, latch_plate.stl and [a]_latch.stl
+```
+Layer height: 0.2mm
+Extrusion width: 0.4mm
+Infill pecentage: 100%
+```
+
+## Print Orientation
+Carriage
+![](https://github.com/3dfiyMyLife/Lineux-Hotswap/blob/main/Images/vzbot_carriage.jpg)<br/>
+
+Led
+![](https://github.com/3dfiyMyLife/Lineux-Hotswap/blob/main/Images/vzbot_led.jpg)<br/>
+
+Part Cooling
+![](https://github.com/3dfiyMyLife/Lineux-Hotswap/blob/main/Images/vzbot_part_cooling.jpg)<br/>
+
+Probe
+![](https://github.com/3dfiyMyLife/Lineux-Hotswap/blob/main/Images/vzbot_probe.jpg)<br/>
+
+Toolboard
+![](https://github.com/3dfiyMyLife/Lineux-Hotswap/blob/main/Images/vzbot_toolboard.jpg)<br/>
