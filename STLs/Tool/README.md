@@ -4,7 +4,7 @@ Some parts have their own sacrificial cutout layer or cutaway support while some
 # Printed Parts
 Ensure the printed parts are printed without any warping to ensure proper and perfectly aligned components during installation.
 Ensure all heat inserts are inserted properly and straight in to ensure the coupling are aligned correctly. A heat insert press is highly recommended to be used.
-The led diffuser.stl is recommended to be printed with translucent or clear filament.
+You can also use the helper tool to assist in inserting the heat insert straight.
 
 It is recommended to do a test print on a small part for fitting, material shrinkage and tolerance measurement before commiting to the full printed parts.
 
