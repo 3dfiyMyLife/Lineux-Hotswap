@@ -26,17 +26,17 @@ Infill pecentage: 100%
 ```
 
 ## Print Orientation
-Carriage
-![](https://github.com/3dfiyMyLife/Lineux-Hotswap/blob/main/Images/vzbot_carriage.jpg)<br/>
+# Carriage<br/>
+![](https://github.com/3dfiyMyLife/Lineux-Hotswap/blob/main/Images/vzbot_carriage.png)<br/>
 
-Led
-![](https://github.com/3dfiyMyLife/Lineux-Hotswap/blob/main/Images/vzbot_led.jpg)<br/>
+# Led<br/>
+![](https://github.com/3dfiyMyLife/Lineux-Hotswap/blob/main/Images/vzbot_led.png)<br/>
 
-Part Cooling
-![](https://github.com/3dfiyMyLife/Lineux-Hotswap/blob/main/Images/vzbot_part_cooling.jpg)<br/>
+# Part Cooling<br/>
+![](https://github.com/3dfiyMyLife/Lineux-Hotswap/blob/main/Images/vzbot_part_cooling.png)<br/>
 
-Probe
-![](https://github.com/3dfiyMyLife/Lineux-Hotswap/blob/main/Images/vzbot_probe.jpg)<br/>
+# Probe<br/>
+![](https://github.com/3dfiyMyLife/Lineux-Hotswap/blob/main/Images/vzbot_probe.png)<br/>
 
-Toolboard
-![](https://github.com/3dfiyMyLife/Lineux-Hotswap/blob/main/Images/vzbot_toolboard.jpg)<br/>
+# Toolboard<br/>
+![](https://github.com/3dfiyMyLife/Lineux-Hotswap/blob/main/Images/vzbot_toolboard.png)<br/>
