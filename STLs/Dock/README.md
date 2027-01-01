@@ -1,0 +1,23 @@
+# Overview
+Some parts have their own sacrificial cutout layer or cutaway support while some parts require print support in the slicer itself.
+
+# Printed Parts
+Ensure the printed parts are printed without any warping to ensure proper and perfectly aligned components during installation.
+Ensure all heat inserts are inserted properly and straight in to ensure the coupling are aligned correctly. A heat insert press is highly recommended to be used.
+You can also use the helper tool to assist in inserting the heat insert straight.
+
+It is recommended to do a test print on a small part for fitting, material shrinkage and tolerance measurement before commiting to the full printed parts.
+
+Recommended slicer settings are as follows (Props to Voron team):
+```
+Layer height: 0.2mm
+Extrusion width: 0.4mm
+Infill pecentage: 40%
+Infill type: Adaptive Cubic, grid, gyroid, honeycomb, triangle, or cubic
+Wall count: 4
+Solid top/bottom layers: 5
+```
+
+## Print Orientation
+# Dock<br/>
+![](https://github.com/3dfiyMyLife/Lineux-Hotswap/blob/main/Images/dock.png)<br/>

@@ -152,8 +152,18 @@ Options: --no-cors (leave moonraker.conf alone), --help.
 
 5. How to use it
 ----------------
-1. Connect the camera (Network (WebRTC), IP of the camera Pi) and the
-   printer (Printer IP).
+1. Connect the camera and the printer (Printer IP).
+   Camera source:
+     Network (IP)      normal case, a camera that also shows in Fluidd /
+                       Mainsail (crowsnest): enter the IP under "Cam IP",
+                       choose Cam 1..4, "Connect Cam"
+                       Camera not plugged in when the printer started?
+                       crowsnest must be restarted: click "Restart camera
+                       service" (shown in Mata when there is no picture),
+                       or: sudo systemctl restart crowsnest
+     Network (WebRTC)  only with a MediaMTX server: enter its stream URL
+                       (http://<ip>:8889/cam/)
+     Local PC (USB)    camera plugged into the PC
 2. Home All, "QGL + Home Z" (Trident: "Z Tilt + Home Z"). Heat the
    nozzles (e.g. 150 C).
 3. T0: centre the nozzle over the camera (Printer Control, 0.01 mm
